@@ -34,7 +34,8 @@ cache headers, and Chrome can keep serving an old `main.dart.js`.
 | `lib/logic/` | Pure functions, no storage: `stats.dart` (answer log → Leitner boxes), `selector.dart` (next word and wrong options), `scoring.dart`, `explain.dart` (demo-mode notes) |
 | `lib/data/` | `Session` (connects the engine to storage), `AnswerLog`, `RoundLog`, `WordRepository`, `Speaker`, `database.dart` (schema and migrations) |
 | `lib/models/` | `Word`, `Answer`, `Activity`, `RoundResult`, `NewBest` |
-| `lib/screens/` | Home → game picker → Cards, Find it, Bubble Pop, Flip & Match → round done; teacher screen |
+| `lib/screens/` | Home → game picker → Cards, Find it, Bubble Pop, Flip & Match, Bridge Run → round done; teacher screen |
+| `lib/widgets/` | Shared pieces: `WordPicture`, score pill and level bar, `BridgeScene` (the animated bridge, drawn in code) |
 | `lib/l10n.dart` | Languages and every on-screen text for children |
 | `lib/config.dart` | Teacher passcode, round length, game timing |
 | `lib/theme.dart` | Colours, Fredoka font, shared tiles |

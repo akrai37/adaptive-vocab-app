@@ -4,6 +4,7 @@ import '../data/session.dart';
 import '../data/speaker.dart';
 import '../models/activity.dart';
 import '../theme.dart';
+import 'bridge_run_screen.dart';
 import 'bubble_pop_screen.dart';
 import 'flashcard_screen.dart';
 import 'memory_match_screen.dart';
@@ -29,7 +30,7 @@ class GamePickerScreen extends StatelessWidget {
     Widget game(IconData icon, String label, Widget Function() screen) =>
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(14),
             child: BigTile(
               color: color,
               onTap: () => Navigator.pushReplacement(
@@ -39,9 +40,13 @@ class GamePickerScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 140, color: Colors.white),
+                  Icon(icon, size: 120, color: Colors.white),
                   const SizedBox(height: 8),
-                  Text(label, style: wordStyle(size: 40, color: Colors.white)),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: wordStyle(size: 32, color: Colors.white),
+                  ),
                 ],
               ),
             ),
@@ -88,6 +93,15 @@ class GamePickerScreen extends StatelessWidget {
             Icons.grid_view_rounded,
             session.texts.game(Activity.memoryMatch),
             () => MemoryMatchScreen(
+              category: category,
+              session: session,
+              speaker: speaker,
+            ),
+          ),
+          game(
+            Icons.directions_run_rounded,
+            session.texts.game(Activity.bridgeRun),
+            () => BridgeRunScreen(
               category: category,
               session: session,
               speaker: speaker,

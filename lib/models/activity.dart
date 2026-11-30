@@ -4,6 +4,7 @@ enum Activity {
   pictureQuiz('picture_quiz', 'Find it'),
   bubblePop('bubble_pop', 'Bubble Pop'),
   memoryMatch('memory_match', 'Flip & Match', graded: false),
+  bridgeRun('bridge_run', 'Bridge Run'),
   spelling('spelling', 'Spelling');
 
   final String key;

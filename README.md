@@ -9,6 +9,7 @@ moment.**
   <img src="docs/screenshots/find-it-spanish.png" width="49%" alt="Find it game in Spanish: la rana">
   <img src="docs/screenshots/bubble-pop.png" width="49%" alt="Bubble Pop: picture bubbles rising">
   <img src="docs/screenshots/flip-and-match.png" width="49%" alt="Flip and Match: memory cards">
+  <img src="docs/screenshots/bridge-run.png" width="49%" alt="Bridge Run: cross the rope bridge by stepping on the right word">
 </p>
 
 ## Why this exists
@@ -67,6 +68,7 @@ pair again later.
 | **Find it** | Hear a word, tap its picture out of four | Right or wrong, and which wrong word |
 | **Bubble Pop** | 60 seconds; pop the right picture before it floats away. Bubbles speed up with every correct answer | Right, wrong or too slow |
 | **Flip & Match** | Find each picture's word among face-down cards | Practice; a wrong flip is a memory slip, not a vocabulary mistake |
+| **Bridge Run** | See a picture, hear three words, step on the right plank to cross a rope bridge. Three wrong steps and you fall in | The reverse direction: picture to spoken word, the harder recall |
 
 Each game draws its words from the same adaptive engine. Children can play a
 single group (Animals, Food, Body, and nine more) or **Mix everything**.

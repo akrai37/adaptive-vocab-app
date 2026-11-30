@@ -14,6 +14,9 @@ class RoundDoneScreen extends StatelessWidget {
   /// Longest run of right answers this round (0 for Cards).
   final int bestStreak;
   final Widget Function() playAgain;
+
+  /// Headline instead of "Great job!" (e.g. "You made it across!").
+  final String? title;
   final Texts texts;
 
   const RoundDoneScreen({
@@ -21,6 +24,7 @@ class RoundDoneScreen extends StatelessWidget {
     required this.stars,
     required this.outcome,
     required this.playAgain,
+    this.title,
     required this.texts,
     this.bestStreak = 0,
   });
@@ -50,7 +54,7 @@ class RoundDoneScreen extends StatelessWidget {
                 ],
               ),
               Text(
-                texts.greatJob,
+                title ?? texts.greatJob,
                 style: wordStyle(size: 60, color: const Color(0xFFFF5C7A)),
               ),
               const SizedBox(height: 8),

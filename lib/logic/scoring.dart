@@ -20,6 +20,9 @@ const pointsPerCard = 2;
 /// For finishing any round.
 const pointsRoundDone = 20;
 
+/// Extra for crossing the whole bridge in Bridge Run.
+const pointsBridgeCrossed = 30;
+
 /// Extra for answers in a row: 2 → +5, 3 → +10, 4 or more → +15.
 int streakBonus(int streak) => streak < 2 ? 0 : min((streak - 1) * 5, 15);
 

@@ -2,15 +2,17 @@
 //
 // Usage: node tool/screenshot.mjs <url> <out.png> <waitMs> [step ...]
 //   step: "x,y" click · "type:text" type · "wait:ms" pause
-//   EACH=1 also saves <out>-N.png after every step.
+//   EACH=1 also saves <out>-N.png after every step. SIZE=WxH sets the window.
 import { spawn } from 'node:child_process';
 import { writeFileSync, rmSync } from 'node:fs';
 
 const [url, out, waitMs = '9000', ...steps] = process.argv.slice(2);
+// Window size: SIZE=1420x750 node tool/screenshot.mjs ... (default 1280x800).
+const [W, H] = (process.env.SIZE ?? '1280x800').split('x').map(Number);
 const profile = out + '.profile';
 rmSync(profile, { recursive: true, force: true });
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--remote-debugging-port=9333', '--window-size=1280,800',
+  '--headless=new', '--remote-debugging-port=9333', `--window-size=${W},${H}`,
   `--user-data-dir=${profile}`, 'about:blank']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -41,7 +43,7 @@ const snap = async (file) => {
 
 await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride',
-  { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 await send('Page.navigate', { url });
 await sleep(+waitMs);
 

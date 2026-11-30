@@ -34,6 +34,8 @@ abstract class Texts {
   String get again;
   String get home;
   String get exit;
+  String get madeIt;
+  String get fellIn;
 }
 
 Texts textsFor(String lang) => lang == 'es' ? const _Es() : const _En();
@@ -80,6 +82,10 @@ class _En extends Texts {
   String get home => 'Home';
   @override
   String get exit => 'Exit';
+  @override
+  String get madeIt => 'You made it across!';
+  @override
+  String get fellIn => 'Splash! Try again';
 }
 
 class _Es extends Texts {
@@ -99,6 +105,7 @@ class _Es extends Texts {
     Activity.pictureQuiz => 'Encuéntralo',
     Activity.bubblePop => 'Burbujas',
     Activity.memoryMatch => 'Memorama',
+    Activity.bridgeRun => 'El Puente',
     Activity.spelling => 'Deletrear',
   };
   @override
@@ -130,4 +137,8 @@ class _Es extends Texts {
   String get home => 'Inicio';
   @override
   String get exit => 'Salir';
+  @override
+  String get madeIt => '¡Cruzaste el puente!';
+  @override
+  String get fellIn => '¡Splash! Inténtalo otra vez';
 }

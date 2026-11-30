@@ -22,10 +22,12 @@ import 'package:vocab_app/models/answer.dart';
 import 'package:vocab_app/screens/kid_picker_screen.dart';
 import 'package:vocab_app/models/learner.dart';
 import 'package:vocab_app/models/word.dart';
+import 'package:vocab_app/screens/bridge_run_screen.dart';
 import 'package:vocab_app/screens/home_screen.dart';
 import 'package:vocab_app/screens/memory_match_screen.dart';
 import 'package:vocab_app/theme.dart';
 import 'package:vocab_app/widgets/why_note.dart';
+import 'package:vocab_app/widgets/word_picture.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -73,12 +75,25 @@ void main() {
     );
   }
 
+  /// A few frames, for screens whose animations never stop.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
   Future<void> openGame(WidgetTester tester, String game) async {
     await openHome(tester);
     await tester.tap(find.text('Animals'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(game));
-    await tester.pumpAndSettle();
+    // Bridge Run's scene animates forever (clouds, waves), so it never
+    // "settles"; give it a fixed moment instead.
+    if (game == 'Bridge Run') {
+      await settle(tester);
+    } else {
+      await tester.pumpAndSettle();
+    }
   }
 
   /// The word the quiz is currently asking for.
@@ -361,6 +376,183 @@ void main() {
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Best Flip & Match'), findsNothing);
+    });
+  });
+
+  group('Bridge Run', () {
+    List<String> planks() => [
+      for (final e
+          in find
+              .byWidgetPredicate(
+                (w) =>
+                    w.key is ValueKey<String> &&
+                    (w.key! as ValueKey<String>).value.startsWith('plank-'),
+              )
+              .evaluate())
+        (e.widget.key! as ValueKey<String>).value.substring(6),
+    ];
+
+    testWidgets('three planks, hearing one does not step', (tester) async {
+      await openGame(tester, 'Bridge Run');
+      expect(planks(), hasLength(3));
+      await tester.tap(find.byKey(ValueKey('hear-${planks()[0]}')));
+      await tester.pump();
+      expect(await log.all(learnerId: mia.id), isEmpty);
+      expect(find.byKey(const ValueKey('life-0-true')), findsOneWidget);
+    });
+
+    testWidgets('a right step moves forward and scores; wrong loses a life', (
+      tester,
+    ) async {
+      await openGame(tester, 'Bridge Run');
+      // Step on every plank: exactly one is right. Whichever we hit first
+      // tells us the answer via the log.
+      final ids = planks();
+      await tester.tap(find.byKey(ValueKey('plank-${ids[0]}')));
+      await tester.pump();
+      final first = (await log.all(learnerId: mia.id)).single;
+      expect(first.activityType, 'bridge_run');
+      expect(first.chosen, ids[0]);
+      if (first.correct) {
+        expect(find.byKey(const Key('gain')), findsOneWidget);
+        expect(find.byKey(const ValueKey('life-2-true')), findsOneWidget);
+      } else {
+        expect(find.byKey(const Key('gain')), findsNothing);
+        expect(find.byKey(const ValueKey('life-2-false')), findsOneWidget);
+      }
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      // Next question: a fresh set of planks, no word repeated.
+      expect(planks(), hasLength(3));
+      expect(planks().toSet().intersection({first.wordId}), isEmpty);
+    });
+
+    testWidgets('a wrong step shakes the screen, a right one does not', (
+      tester,
+    ) async {
+      await openGame(tester, 'Bridge Run');
+      double shakeX() => tester
+          .widget<Transform>(find.byKey(const Key('shake')))
+          .transform
+          .getTranslation()
+          .x;
+      Word target() =>
+          tester.widget<WordPicture>(find.byType(WordPicture)).word;
+
+      await tester.tap(find.byKey(ValueKey('plank-${target().id}')));
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(shakeX(), 0, reason: 'right step: no shake');
+      await settle(tester);
+      await settle(tester);
+
+      final wrong = planks().firstWhere((id) => id != target().id);
+      await tester.tap(find.byKey(ValueKey('plank-$wrong')));
+      await tester.pump(); // the shake starts on this frame
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(shakeX(), isNot(0), reason: 'wrong step: shake');
+      await settle(tester);
+      expect(shakeX(), 0, reason: 'settles back');
+      await settle(tester); // let the after-answer pause finish
+      await settle(tester);
+    });
+
+    testWidgets('a small group never ends the round before the flag', (
+      tester,
+    ) async {
+      // Music has fewer words (9) than the bridge has planks (10), so words
+      // must come back; one miss makes it need 11 questions.
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(),
+          home: BridgeRunScreen(
+            category: 'music',
+            session: session,
+            speaker: Speaker.silent(),
+          ),
+        ),
+      );
+      await settle(tester);
+
+      Word target() =>
+          tester.widget<WordPicture>(find.byType(WordPicture)).word;
+      var right = 0, missed = false;
+      for (var q = 0; q < 20; q++) {
+        if (find.byType(WordPicture).evaluate().isEmpty) break; // round over
+        final want = target();
+        if (!missed) {
+          final wrong = planks().firstWhere((id) => id != want.id);
+          await tester.tap(find.byKey(ValueKey('plank-$wrong')));
+          missed = true;
+        } else {
+          await tester.tap(find.byKey(ValueKey('plank-${want.id}')));
+          right++;
+        }
+        await settle(tester);
+        await settle(tester);
+        await settle(tester);
+      }
+      await settle(tester);
+      await settle(tester);
+      // Count from the log: taps during the end-of-round celebration are
+      // ignored by the game.
+      final rows = await log.all(learnerId: mia.id);
+      expect(
+        rows.where((a) => a.correct),
+        hasLength(bridgeLength),
+        reason: 'only the flag ends a good round',
+      );
+      expect(rows.where((a) => !a.correct), hasLength(1));
+      expect(right, greaterThanOrEqualTo(bridgeLength));
+      expect(find.textContaining('made it'), findsOneWidget);
+    });
+
+    testWidgets('three wrong steps fall in; crossing wins', (tester) async {
+      await openGame(tester, 'Bridge Run');
+      var right = 0, wrong = 0;
+      for (
+        var q = 0;
+        q < 40 &&
+            find.text('Great job!').evaluate().isEmpty &&
+            find.textContaining('Splash').evaluate().isEmpty &&
+            find.textContaining('made it').evaluate().isEmpty;
+        q++
+      ) {
+        final ids = planks();
+        if (ids.isEmpty) break;
+        // Step on the first plank each time; the log says if it was right.
+        final before = (await log.all(learnerId: mia.id)).length;
+        await tester.tap(find.byKey(ValueKey('plank-${ids[0]}')));
+        await tester.pump();
+        final after = await log.all(learnerId: mia.id);
+        if (after.length == before) break; // round already over
+        if (after.last.correct) {
+          right++;
+        } else {
+          wrong++;
+        }
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(const Duration(seconds: 2));
+        await settle(tester);
+      }
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      // Either we fell (3 wrong) or crossed (10 right).
+      expect(
+        wrong == bridgeLives || right == bridgeLength,
+        isTrue,
+        reason: 'right=$right wrong=$wrong',
+      );
+      if (wrong == bridgeLives) {
+        expect(find.textContaining('Splash'), findsOneWidget);
+      } else {
+        expect(find.textContaining('made it'), findsOneWidget);
+      }
+      expect(
+        session.bestPoints(Activity.bridgeRun),
+        right > 0 ? greaterThan(0) : 0,
+      );
+      expect(session.totalPoints, right > 0 ? greaterThan(0) : 0);
     });
   });
 

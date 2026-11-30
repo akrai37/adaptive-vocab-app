@@ -27,3 +27,8 @@ const defaultPlayer = 'anon';
 
 /// Memory: pairs per round (each pair = a picture card and its word card).
 const memoryPairs = 6;
+
+/// Bridge Run: planks to cross to win, and wrong steps allowed before the
+/// child falls in the river.
+const bridgeLength = 10;
+const bridgeLives = 3;
