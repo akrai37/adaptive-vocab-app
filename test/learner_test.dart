@@ -105,6 +105,7 @@ void main() {
     final old = await AnswerLog(db).all();
     expect(old, hasLength(1));
     expect(old.single.language, 'en', reason: 'answers before Spanish');
+    expect(old.single.helped, isFalse, reason: 'answers before Spanish help');
     await LearnerStore(db).add(name: 'Mia', avatar: 'cat');
     expect(await LearnerStore(db).all(), hasLength(1));
     await db.close();

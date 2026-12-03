@@ -12,7 +12,6 @@ VocabGame(
   playerName: name,                       // optional: greets "Hi Mia!"
   onNewBest: (best) => saveScore(best),   // optional
   onExit: () => Navigator.pop(context),   // optional: shows a back button
-  language: 'es',                         // optional: start in Spanish
 )
 ```
 
@@ -24,7 +23,9 @@ VocabGame(
 | `playerName` | no | Shown in the greeting. No greeting when omitted. |
 | `onNewBest` | no | Called when the child beats their own best round in a game. |
 | `onExit` | no | Adds a back button to the home screen that calls this. |
-| `language` | no | `'en'` or `'es'`. Defaults to English; children can switch on the home screen. |
+
+The game is always in English; children get Spanish help from an "Español"
+button on each page, so there is no language setting to pass.
 
 `VocabGame` builds its own `MaterialApp` (theme and navigation), so it can be
 pushed as a route or placed anywhere in the host's widget tree. Changing
@@ -50,7 +51,8 @@ callback are logged and never interrupt the game.
 
 Everything is stored per `playerId` in a local SQLite database:
 
-- `answers`: every answer (word, choice, correct, response time, language).
+- `answers`: every answer (word, choice, correct, response time, whether the
+  child used the Spanish help).
   Per-word learning state is derived from this log.
 - `rounds`: every finished round (game, group, points), for totals and bests.
 

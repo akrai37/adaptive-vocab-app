@@ -9,7 +9,9 @@ import 'package:vocab_app/data/round_log.dart';
 import 'package:vocab_app/data/session.dart';
 import 'package:vocab_app/data/word_repository.dart';
 import 'package:vocab_app/l10n.dart';
+import 'package:vocab_app/logic/scoring.dart';
 import 'package:vocab_app/models/activity.dart';
+import 'package:vocab_app/models/answer.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -27,81 +29,98 @@ void main() {
   );
   tearDown(() => db.close());
 
-  Future<Session> start(String player, {String? language}) => Session.start(
+  Future<Session> start(String player) => Session.start(
     words: words,
     log: AnswerLog(db),
     rounds: RoundLog(db),
     learnerId: player,
-    language: language,
   );
 
-  Future<void> answerRight(Session s, String id, int n) async {
+  Future<void> answer(
+    Session s,
+    String id, {
+    int times = 1,
+    bool right = true,
+    bool helped = false,
+  }) async {
     final w = words.byId(id);
-    for (var i = 0; i < n; i++) {
+    for (var i = 0; i < times; i++) {
       await s.record(
         activity: Activity.pictureQuiz,
         word: w,
-        chosen: w,
+        chosen: right ? w : words.byId('dog'),
         latency: const Duration(seconds: 2),
-        at: DateTime(2026, 11, 1, 10, i),
+        helped: helped,
+        at: DateTime(2026, 11, 1, 10, s.stats[id]?.shown ?? 0),
       );
     }
   }
 
-  test('starts in English', () async {
+  test('the app is in English; Spanish is only for help', () async {
     final s = await start('mia');
-    expect(s.language, 'en');
-    expect(s.texts.learnToday, 'What will you learn today?');
+    expect(enTexts.learnToday, 'What will you learn today?');
     expect(s.groupName('animals'), 'Animals');
+    expect(s.groupName('animals', helpLanguage), 'Animales');
+    expect(s.groupName('mix', helpLanguage), 'Todo mezclado');
   });
 
-  test('knowing "cat" in English is not knowing "el gato"', () async {
+  test('right with Spanish help does not move the word up', () async {
     final s = await start('mia');
-    await answerRight(s, 'cat', 3);
-    expect(s.stats['cat']!.box, 3);
-    expect(s.isHard(words.byId('cat')), isTrue);
+    await answer(s, 'cat', times: 2);
+    expect(s.stats['cat']!.box, 2);
 
-    s.setLanguage('es');
-    expect(s.stats['cat'], isNull, reason: 'new in Spanish');
-    expect(s.isHard(words.byId('cat')), isFalse);
-    await answerRight(s, 'cat', 1);
-    expect(s.stats['cat']!.box, 1);
+    await answer(s, 'cat', helped: true);
+    expect(s.stats['cat']!.box, 2, reason: 'stays, so it comes back as soon');
+    expect(s.stats['cat']!.helped, 1);
+    expect(s.stats['cat']!.missed, 0);
 
-    s.setLanguage('en');
-    expect(s.stats['cat']!.box, 3, reason: 'English progress kept');
+    await answer(s, 'cat');
+    expect(s.stats['cat']!.box, 3, reason: 'without help it moves up again');
 
+    // Saved, so it is the same after a restart.
     final saved = await AnswerLog(db).all(learnerId: 'mia');
-    expect(saved.where((a) => a.language == 'en'), hasLength(3));
-    expect(saved.where((a) => a.language == 'es'), hasLength(1));
+    expect(saved.map((a) => a.helped), [false, false, true, false]);
+    expect(saved.every((a) => a.language == 'en'), isTrue);
+    final again = await start('mia');
+    expect(again.stats['cat']!.box, 3);
+    expect(again.stats['cat']!.helped, 1);
   });
 
-  test('the app always opens in English, even after Spanish', () async {
-    final mia = await start('mia');
-    mia.setLanguage('es');
-    expect(mia.groupName('animals'), 'Animales');
-    expect(mia.groupName('mix'), 'Todo mezclado');
-
-    expect((await start('mia')).language, 'en', reason: 'after restart');
-  });
-
-  test('a host app can choose the starting language', () async {
-    expect((await start('sam', language: 'es')).language, 'es');
-    expect((await start('sam', language: 'xx')).language, 'en');
-  });
-
-  test('points and bests are one total per player, in any language', () async {
+  test('wrong with Spanish help is still a miss', () async {
     final s = await start('mia');
-    await s.finishRound(
-      activity: Activity.pictureQuiz,
-      category: 'animals',
-      points: 70,
-      correct: 7,
-      questions: 8,
-      bestStreak: 4,
+    await answer(s, 'cat', times: 2);
+    await answer(s, 'cat', right: false, helped: true);
+    expect(s.stats['cat']!.box, 0);
+    expect(s.stats['cat']!.missed, 1);
+  });
+
+  test('a right answer with help earns the base points only', () {
+    AnswerPoints score({required bool helped}) => scoreAnswer(
+      correct: true,
+      streak: 4,
+      latency: const Duration(seconds: 1),
+      hard: true,
+      helped: helped,
     );
-    s.setLanguage('es');
-    expect(s.totalPoints, 70);
-    expect(s.bestPoints(Activity.pictureQuiz), 70);
+    expect(score(helped: true).total, pointsCorrect);
+    expect(score(helped: false).total, greaterThan(pointsCorrect));
+  });
+
+  test('answers from the old Spanish mode do not count as English', () async {
+    await AnswerLog(db).add(
+      Answer(
+        learnerId: 'mia',
+        activityType: Activity.pictureQuiz.key,
+        wordId: 'cat',
+        chosen: 'cat',
+        correct: true,
+        latencyMs: 900,
+        timestamp: DateTime(2026, 11, 1),
+        language: 'es',
+      ),
+    );
+    final s = await start('mia');
+    expect(s.stats['cat'], isNull);
   });
 
   test('every screen text exists in both languages', () {

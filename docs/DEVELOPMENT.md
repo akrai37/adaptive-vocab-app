@@ -35,8 +35,8 @@ cache headers, and Chrome can keep serving an old `main.dart.js`.
 | `lib/data/` | `Session` (connects the engine to storage), `AnswerLog`, `RoundLog`, `WordRepository`, `Speaker`, `database.dart` (schema and migrations) |
 | `lib/models/` | `Word`, `Answer`, `Activity`, `RoundResult`, `NewBest` |
 | `lib/screens/` | Home → game picker → Cards, Find it, Bubble Pop, Flip & Match, Bridge Run → round done; teacher screen |
-| `lib/widgets/` | Shared pieces: `WordPicture`, score pill and level bar, `BridgeScene` (the animated bridge, drawn in code) |
-| `lib/l10n.dart` | Languages and every on-screen text for children |
+| `lib/widgets/` | Shared pieces: `WordPicture`, score pill and level bar, `spanish_help.dart` (the "Español" button), `BridgeScene` (the animated bridge, drawn in code) |
+| `lib/l10n.dart` | Every on-screen text for children, in English and in Spanish (help only) |
 | `lib/config.dart` | Teacher passcode, round length, game timing |
 | `lib/theme.dart` | Colours, Fredoka font, shared tiles |
 | `content/` | `words.json`, pictures, content notes |
@@ -46,7 +46,7 @@ The teacher passcode is `1234` (`lib/config.dart`).
 
 ## Database
 
-SQLite, schema version 4 (`lib/data/database.dart`). Migrations run
+SQLite, schema version 5 (`lib/data/database.dart`). Migrations run
 automatically on open, so existing data is kept when the schema changes.
 
 ## Editing content

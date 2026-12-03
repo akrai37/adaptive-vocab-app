@@ -6,7 +6,7 @@ moment.**
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="49%" alt="Home screen with twelve word groups">
-  <img src="docs/screenshots/find-it-spanish.png" width="49%" alt="Find it game in Spanish: la rana">
+  <img src="docs/screenshots/find-it-spanish.png" width="49%" alt="Find it in English, with the Spanish help showing: horse, el caballo">
   <img src="docs/screenshots/bubble-pop.png" width="49%" alt="Bubble Pop: picture bubbles rising">
   <img src="docs/screenshots/flip-and-match.png" width="49%" alt="Flip and Match: memory cards">
   <img src="docs/screenshots/bridge-run.png" width="49%" alt="Bridge Run: cross the rope bridge by stepping on the right word">
@@ -77,10 +77,12 @@ single group (Animals, Food, Body, and nine more) or **Mix everything**.
 
 - **Picture and voice first.** Every word has a picture and is read aloud,
   so children who cannot read yet can still play.
-- **English and Spanish.** One tap switches every word, fun fact, voice and
-  label. Spanish is Latin American and taught with its article ("el gato").
-  Progress is tracked per language: knowing "cat" does not mean knowing
-  "el gato".
+- **English first, Spanish when stuck.** The app teaches English, so every
+  screen and every question is in English. An **Español** button on each
+  page shows and says the Spanish for a few seconds, then it goes away
+  again. A word answered with that help earns fewer points and stays where
+  it is, so it comes back for more practice until the child knows it in
+  English. Spanish is Latin American, with its article ("el gato").
 - **Motivation without ranking.** Points, streaks, levels and a personal
   best in each test game. Children compete only with their own previous score, never
   with each other.

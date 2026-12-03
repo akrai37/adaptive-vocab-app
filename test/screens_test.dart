@@ -25,6 +25,7 @@ import 'package:vocab_app/models/word.dart';
 import 'package:vocab_app/screens/bridge_run_screen.dart';
 import 'package:vocab_app/screens/home_screen.dart';
 import 'package:vocab_app/screens/memory_match_screen.dart';
+import 'package:vocab_app/screens/quiz_screen.dart';
 import 'package:vocab_app/theme.dart';
 import 'package:vocab_app/widgets/why_note.dart';
 import 'package:vocab_app/widgets/word_picture.dart';
@@ -87,9 +88,10 @@ void main() {
     await tester.tap(find.text('Animals'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(game));
-    // Bridge Run's scene animates forever (clouds, waves), so it never
-    // "settles"; give it a fixed moment instead.
-    if (game == 'Bridge Run') {
+    // Bridge Run's scene animates forever (clouds, waves) and Bubble Pop's
+    // clock runs for the whole round, so they never "settle"; give them a
+    // fixed moment instead.
+    if (game == 'Bridge Run' || game == 'Bubble Pop') {
       await settle(tester);
     } else {
       await tester.pumpAndSettle();
@@ -420,7 +422,7 @@ void main() {
         expect(find.byKey(const Key('gain')), findsNothing);
         expect(find.byKey(const ValueKey('life-2-false')), findsOneWidget);
       }
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 4));
       await settle(tester);
       // Next question: a fresh set of planks, no word repeated.
       expect(planks(), hasLength(3));
@@ -452,7 +454,7 @@ void main() {
       expect(shakeX(), isNot(0), reason: 'wrong step: shake');
       await settle(tester);
       expect(shakeX(), 0, reason: 'settles back');
-      await settle(tester); // let the after-answer pause finish
+      await tester.pump(bridgeMissTime); // let the after-answer pause finish
       await settle(tester);
     });
 
@@ -625,32 +627,333 @@ void main() {
     });
   });
 
-  testWidgets('switching to Español changes the screens and the words', (
-    tester,
-  ) async {
-    await openHome(tester);
-    await tester.tap(find.byKey(const ValueKey('lang-es')));
-    await tester.pumpAndSettle();
-    expect(find.text('¡Hola, Mia! ¿Qué vas a aprender hoy?'), findsOneWidget);
-    expect(find.text('Todo mezclado'), findsOneWidget);
-    expect(find.text('Nivel 1'), findsOneWidget);
+  group('Español help', () {
+    final help = find.byKey(const Key('spanish-help'));
 
-    await tester.tap(find.text('Animales'));
-    await tester.pumpAndSettle();
-    expect(find.text('Tarjetas'), findsOneWidget);
-    await tester.tap(find.text('Encuéntralo'));
-    await tester.pumpAndSettle();
-    final shown = words
-        .inCategory('animals')
-        .where((w) => find.text(w.label('es')).evaluate().isNotEmpty);
-    expect(shown, hasLength(1), reason: 'the word is asked in Spanish');
-    expect(shown.single.label('es'), matches(RegExp('^(el|la) ')));
+    testWidgets('menus stay in English; a tap shows Spanish for a moment', (
+      tester,
+    ) async {
+      await openHome(tester);
+      expect(find.byKey(const ValueKey('lang-es')), findsNothing);
+      expect(find.text('Animales'), findsNothing);
 
-    // The answer is logged as Spanish.
-    await tester.tap(find.byKey(ValueKey(shown.single.id)));
-    await tester.pumpAndSettle();
-    final logged = await log.all(learnerId: mia.id);
-    expect(logged.last.language, 'es');
+      await tester.tap(help);
+      await tester.pump();
+      expect(find.text('Animals'), findsOneWidget, reason: 'English stays');
+      expect(find.text('Animales'), findsOneWidget);
+      expect(find.text('Todo mezclado'), findsOneWidget);
+      expect(find.text('¡Hola, Mia! ¿Qué vas a aprender hoy?'), findsOneWidget);
+
+      await tester.pump(spanishHelpTime);
+      await tester.pump();
+      expect(find.text('Animales'), findsNothing, reason: 'back to English');
+      expect(find.text('Animals'), findsOneWidget);
+
+      await tester.tap(find.text('Animals'));
+      await tester.pumpAndSettle();
+      expect(find.text('Encuéntralo'), findsNothing);
+      await tester.tap(help);
+      await tester.pump();
+      expect(find.text('Find it'), findsOneWidget);
+      expect(find.text('Encuéntralo'), findsOneWidget);
+      await tester.pump(spanishHelpTime);
+    });
+
+    Future<_CountingSpeaker> openQuiz(WidgetTester tester) async {
+      final speaker = _CountingSpeaker();
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(),
+          home: QuizScreen(
+            category: 'animals',
+            session: session,
+            speaker: speaker,
+          ),
+        ),
+      );
+      return speaker;
+    }
+
+    testWidgets('Find it: shows and says the word in Spanish, and the '
+        'answer counts as helped', (tester) async {
+      final speaker = await openQuiz(tester);
+      final target = asked();
+      expect(speaker.langs, ['en'], reason: 'asked in English');
+      expect(find.text(target.label('es')), findsNothing);
+
+      await tester.tap(help);
+      await tester.pump();
+      expect(find.text(target.label('en')), findsOneWidget);
+      expect(find.text(target.label('es')), findsOneWidget);
+      expect(speaker.langs, ['en', 'es']);
+
+      await tester.tap(find.byKey(ValueKey(target.id)));
+      await tester.pump();
+      expect(find.text('+$pointsCorrect'), findsOneWidget, reason: 'no bonus');
+      await tester.pump(const Duration(seconds: 1));
+
+      final logged = (await log.all(learnerId: mia.id)).single;
+      expect(logged.correct, isTrue);
+      expect(logged.helped, isTrue);
+      expect(logged.language, 'en');
+      expect(session.stats[target.id]!.box, 0, reason: 'not learned yet');
+
+      // The next question starts without help, in English only.
+      final next = asked();
+      expect(find.text(next.label('es')), findsNothing);
+      await tester.tap(find.byKey(ValueKey(next.id)));
+      await tester.pump(const Duration(seconds: 1));
+      expect((await log.all(learnerId: mia.id)).last.helped, isFalse);
+      expect(session.stats[next.id]!.box, 1);
+      await tester.pump(spanishHelpTime);
+    });
+
+    testWidgets('looking at the Spanish after answering is not help', (
+      tester,
+    ) async {
+      await openQuiz(tester);
+      final target = asked();
+      await tester.tap(find.byKey(ValueKey(target.id)));
+      await tester.pump();
+      await tester.tap(help);
+      await tester.pump(const Duration(seconds: 1));
+      expect((await log.all(learnerId: mia.id)).single.helped, isFalse);
+      expect(session.stats[target.id]!.box, 1);
+      await tester.pump(spanishHelpTime);
+    });
+
+    testWidgets('Bridge Run: help is on the planks only, never the '
+        'answer', (tester) async {
+      final speaker = _CountingSpeaker();
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(),
+          home: BridgeRunScreen(
+            category: 'animals',
+            session: session,
+            speaker: speaker,
+          ),
+        ),
+      );
+      await settle(tester);
+      final hear = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key as ValueKey<String>).value.startsWith('hear-'),
+      );
+      final ids = [
+        for (final e in hear.evaluate())
+          (e.widget.key as ValueKey<String>).value.substring(5),
+      ];
+      expect(ids, hasLength(3));
+
+      await tester.tap(hear.first);
+      expect(speaker.langs.last, 'en');
+
+      final saidBefore = speaker.said.length;
+      await tester.tap(help);
+      await settle(tester);
+      expect(
+        speaker.said,
+        hasLength(saidBefore),
+        reason: 'the answer is not said out loud',
+      );
+      expect(find.byKey(const Key('spanish-word')), findsNothing);
+      for (final id in ids) {
+        expect(find.text(words.byId(id).label('en')), findsOneWidget);
+        expect(find.text(words.byId(id).label('es')), findsOneWidget);
+        await tester.tap(find.byKey(ValueKey('hear-$id')));
+        expect(speaker.said.last, id);
+        expect(speaker.langs.last, 'es');
+      }
+      await tester.pump(spanishHelpTime);
+      await settle(tester);
+      await tester.tap(hear.first);
+      expect(speaker.langs.last, 'en', reason: 'help is over');
+    });
+
+    testWidgets('Bubble Pop: bubbles and clock wait while the Spanish is '
+        'said', (tester) async {
+      await openGame(tester, 'Bubble Pop');
+      await tester.pump(const Duration(seconds: 1));
+      final target = asked();
+      double top() => tester.getTopLeft(find.byKey(ValueKey(target.id))).dy;
+      double clock() => tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value!;
+
+      await tester.tap(help);
+      await tester.pump();
+      final y = top(), left = clock();
+      await tester.pump(const Duration(seconds: 2));
+      expect(top(), y, reason: 'bubbles wait');
+      expect(clock(), left, reason: 'clock waits');
+      expect(asked().id, target.id);
+
+      await tester.pump(const Duration(seconds: 1)); // pause ends
+      await tester.pump(const Duration(seconds: 1));
+      expect(top(), lessThan(y), reason: 'moving again');
+      expect(clock(), lessThan(left));
+      await tester.pump(spanishHelpTime);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('Flip & Match: says only a card that is face up, and a '
+        'wrong pair waits for it', (tester) async {
+      final speaker = _CountingSpeaker();
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(),
+          home: MemoryMatchScreen(
+            category: 'animals',
+            session: session,
+            speaker: speaker,
+          ),
+        ),
+      );
+      final pics = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('pic-'),
+      );
+      final ids = [
+        for (final e in pics.evaluate())
+          (e.widget.key! as ValueKey<String>).value.substring(4),
+      ];
+      Future<void> flip(String key) async {
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      // Nothing is face up yet: Spanish has nothing to say.
+      await tester.tap(help);
+      await tester.pump();
+      expect(speaker.langs, isEmpty);
+
+      // Only a picture is face up: still nothing to say.
+      await flip('pic-${ids[2]}');
+      await tester.tap(help);
+      await tester.pump();
+      expect(speaker.langs, isEmpty);
+      await flip('pic-${ids[3]}');
+      await tester.pump(const Duration(seconds: 2));
+
+      // A wrong pair; help is asked just before it turns back.
+      await flip('pic-${ids[0]}');
+      await flip('word-${ids[1]}');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(help);
+      await tester.pump();
+      expect(speaker.said.last, ids[1]);
+      expect(speaker.langs.last, 'es');
+      expect(find.text(words.byId(ids[1]).label('es')), findsOneWidget);
+      expect(
+        find.text(words.byId(ids[0]).label('es')),
+        findsNothing,
+        reason: 'no Spanish on pictures: it would give the match away',
+      );
+
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        find.text(words.byId(ids[1]).label('en')),
+        findsOneWidget,
+        reason: 'still open while the Spanish is said',
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(words.byId(ids[1]).label('en')), findsNothing);
+
+      // Turned back over: help no longer says it.
+      final before = speaker.said.length;
+      await tester.tap(help);
+      await tester.pump();
+      expect(speaker.said, hasLength(before));
+      await tester.pump(spanishHelpTime);
+    });
+
+    testWidgets('Bridge Run: after a wrong step, Español keeps the question '
+        'up; without it the game moves on', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(),
+          home: BridgeRunScreen(
+            category: 'animals',
+            session: session,
+            speaker: Speaker.silent(),
+          ),
+        ),
+      );
+      await settle(tester);
+      List<String> planks() => [
+        for (final e
+            in find
+                .byWidgetPredicate(
+                  (w) =>
+                      w.key is ValueKey<String> &&
+                      (w.key! as ValueKey<String>).value.startsWith('plank-'),
+                )
+                .evaluate())
+          (e.widget.key! as ValueKey<String>).value.substring(6),
+      ];
+      Future<String> stepWrong() async {
+        final ids = planks();
+        final before = (await log.all(learnerId: mia.id)).length;
+        // Try planks until one is logged as wrong... the first tap decides.
+        await tester.tap(find.byKey(ValueKey('plank-${ids.first}')));
+        await tester.pump(const Duration(milliseconds: 300));
+        final a = (await log.all(learnerId: mia.id)).skip(before).single;
+        return a.correct ? '' : a.wordId;
+      }
+
+      // Find a question where the first plank is wrong.
+      var missed = '';
+      for (var i = 0; i < 8 && missed.isEmpty; i++) {
+        missed = await stepWrong();
+        if (missed.isEmpty) await tester.pump(const Duration(seconds: 2));
+      }
+      expect(missed, isNotEmpty);
+      final right = words.byId(missed);
+
+      await tester.tap(help);
+      await tester.pump();
+      expect(find.text(right.label('es')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 3400));
+      expect(
+        find.text(right.label('en')),
+        findsOneWidget,
+        reason: 'still up: Español was asked',
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      expect(planks(), isNot(contains(missed)), reason: 'moved on');
+      expect((await log.all(learnerId: mia.id)).last.helped, isFalse);
+      await tester.pump(spanishHelpTime);
+      await settle(tester);
+    });
+
+    testWidgets('every game has the button', (tester) async {
+      for (final game in [
+        'Cards',
+        'Find it',
+        'Bubble Pop',
+        'Flip & Match',
+        'Bridge Run',
+      ]) {
+        await openGame(tester, game);
+        expect(help, findsOneWidget, reason: game);
+        await tester.tap(help);
+        await settle(tester);
+        expect(tester.takeException(), isNull, reason: game);
+        await tester.pump(spanishHelpTime);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 5));
+      }
+    });
   });
 
   group('VocabGame (for plugging into a bigger app)', () {
@@ -794,9 +1097,13 @@ void main() {
 /// Records which words were spoken.
 class _CountingSpeaker extends Speaker {
   final said = <String>[];
+  final langs = <String>[];
 
   _CountingSpeaker() : super.silent();
 
   @override
-  Future<void> say(Word word, String lang) async => said.add(word.id);
+  Future<void> say(Word word, String lang) async {
+    said.add(word.id);
+    langs.add(lang);
+  }
 }

@@ -1,4 +1,7 @@
-// Languages (English, Spanish) and on-screen text: see l10n.dart.
+// Languages (English, with Spanish help) and on-screen text: see l10n.dart.
+
+/// How long the Spanish stays on screen after a tap on "Español".
+const spanishHelpTime = Duration(seconds: 5);
 
 /// Local passcode for the teacher screen. Not an account; just keeps children
 /// out. TODO: let the teacher change it.
@@ -21,6 +24,9 @@ const bubbleRiseStart = Duration(milliseconds: 7000);
 const bubbleRiseMin = Duration(milliseconds: 4000);
 const bubbleRiseStep = Duration(milliseconds: 250);
 
+/// Bubble Pop: how long bubbles and clock wait after a tap on "Español".
+const bubbleHelpPause = Duration(milliseconds: 2500);
+
 /// Player id used when nobody says who is playing (no PIN from a host app,
 /// no ?kid= in the link). Everyone on the device shares it.
 const defaultPlayer = 'anon';
@@ -28,7 +34,18 @@ const defaultPlayer = 'anon';
 /// Memory: pairs per round (each pair = a picture card and its word card).
 const memoryPairs = 6;
 
+/// Flip & Match: how long a wrong pair stays open after a tap on "Español".
+const memoryHelpHold = Duration(milliseconds: 2500);
+
 /// Bridge Run: planks to cross to win, and wrong steps allowed before the
 /// child falls in the river.
 const bridgeLength = 10;
 const bridgeLives = 3;
+
+/// Bridge Run: how long a missed question stays up after a tap on
+/// "Español" (or on a plank's speaker while the Spanish is showing).
+const bridgeHelpStay = Duration(milliseconds: 3500);
+
+/// Bridge Run: how long a missed question stays up before the next one,
+/// long enough to look at the right word and reach for "Español".
+const bridgeMissTime = Duration(milliseconds: 3500);
