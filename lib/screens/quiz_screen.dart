@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../config.dart';
@@ -67,6 +69,21 @@ class _QuizScreenState extends State<QuizScreen> with SpanishHelp {
     if (_tapped == null) _helped = true;
     peekSpanish();
     widget.speaker.say(_word, helpLanguage);
+    // Asked after a miss: stay on this question a little longer, so the
+    // Spanish can be read and heard while the right picture is marked.
+    if (_tapped != null && _tapped!.id != _word.id) {
+      _stay?.cancel();
+      _stay = Timer(quizHelpStay, () {});
+    }
+  }
+
+  /// Running while a missed question stays up for the Spanish help.
+  Timer? _stay;
+
+  @override
+  void dispose() {
+    _stay?.cancel();
+    super.dispose();
   }
 
   @override
@@ -126,8 +143,15 @@ class _QuizScreenState extends State<QuizScreen> with SpanishHelp {
       latency: _timer.elapsed,
       helped: _helped,
     );
-    // A miss stays on screen longer so the child sees the right picture.
-    await Future.delayed(Duration(milliseconds: right ? 800 : 2000));
+    // A miss stays on screen longer so the child sees the right picture,
+    // hears the word again and can ask for it in Spanish.
+    if (!right) widget.speaker.say(_word, _lang);
+    await Future.delayed(
+      right ? const Duration(milliseconds: 800) : quizMissTime,
+    );
+    while (mounted && (_stay?.isActive ?? false)) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
     _done++;
     if (!mounted) return;
     if (_done == roundLength) {

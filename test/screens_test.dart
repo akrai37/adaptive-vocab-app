@@ -602,7 +602,26 @@ void main() {
       expect(rows.single.correct, isFalse);
       expect(session.stats[target.id]!.missed, 1);
       expect(session.stats[target.id]!.confusions, isEmpty);
-      await tester.pump(const Duration(seconds: 2));
+
+      // Español during "it was this one" keeps it up, clock stopped.
+      await tester.tap(find.byKey(const Key('spanish-help')));
+      await tester.pump();
+      // Under the word at the top and under the picture in the middle.
+      expect(find.text(target.label('es')), findsNWidgets(2));
+      double clock() => tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value!;
+      final left = clock();
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.byKey(const Key('it-was')), findsOneWidget);
+      expect(clock(), left, reason: 'clock waits for the Spanish');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('it-was')), findsNothing, reason: 'next');
+      expect(asked().id, isNot(target.id));
+      await tester.pump(spanishHelpTime);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
     });
 
     testWidgets('the round ends after 60 seconds with no repeats', (
@@ -934,6 +953,33 @@ void main() {
       expect((await log.all(learnerId: mia.id)).last.helped, isFalse);
       await tester.pump(spanishHelpTime);
       await settle(tester);
+    });
+
+    testWidgets('Find it: after a miss, Español keeps the question up', (
+      tester,
+    ) async {
+      final speaker = await openQuiz(tester);
+      final target = asked();
+      final wrong = tester
+          .widgetList<BigTile>(find.byType(BigTile))
+          .map((b) => (b.key! as ValueKey<String>).value)
+          .firstWhere((id) => id != target.id);
+      await tester.tap(find.byKey(ValueKey(wrong)));
+      await tester.pump();
+      expect(speaker.langs, ['en', 'en'], reason: 'the word is said again');
+
+      await tester.pump(const Duration(milliseconds: 2500));
+      await tester.tap(help);
+      await tester.pump();
+      expect(speaker.langs.last, 'es');
+      expect(find.text(target.label('es')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(asked().id, target.id, reason: 'still up for the Spanish');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(asked().id, isNot(target.id), reason: 'next question');
+      expect((await log.all(learnerId: mia.id)).single.helped, isFalse);
+      await tester.pump(spanishHelpTime);
     });
 
     testWidgets('every game has the button', (tester) async {

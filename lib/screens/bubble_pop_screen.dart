@@ -92,7 +92,16 @@ class _BubblePopScreenState extends State<BubblePopScreen>
     if (_over) return;
     peekSpanish();
     widget.speaker.say(_word, helpLanguage);
-    if (_locked) return;
+    if (_locked) {
+      // Asked after a miss: keep "it was this one" up, with the clock
+      // stopped, so the Spanish can be read and heard.
+      if (_reveal) {
+        _clock.stop();
+        _stay?.cancel();
+        _stay = Timer(bubbleHelpStay, () {});
+      }
+      return;
+    }
     _helped = true;
     _rise.stop();
     _clock.stop();
@@ -101,6 +110,9 @@ class _BubblePopScreenState extends State<BubblePopScreen>
   }
 
   Timer? _pause;
+
+  /// Running while a missed question stays up for the Spanish help.
+  Timer? _stay;
 
   /// Ends a help pause (if any): clock and bubbles move again.
   void _resume() {
@@ -121,6 +133,7 @@ class _BubblePopScreenState extends State<BubblePopScreen>
   @override
   void dispose() {
     _pause?.cancel();
+    _stay?.cancel();
     _clock.dispose();
     _rise.dispose();
     super.dispose();
@@ -186,6 +199,8 @@ class _BubblePopScreenState extends State<BubblePopScreen>
         _reveal = true;
       }
     });
+    // After a miss, say the English word again with "it was this one".
+    if (!right) widget.speaker.say(_word, _lang);
     await widget.session.record(
       activity: Activity.bubblePop,
       word: _word,
@@ -193,7 +208,13 @@ class _BubblePopScreenState extends State<BubblePopScreen>
       latency: latency,
       helped: _helped,
     );
-    await Future.delayed(Duration(milliseconds: right ? 600 : 1600));
+    await Future.delayed(
+      right ? const Duration(milliseconds: 600) : bubbleMissTime,
+    );
+    while (mounted && (_stay?.isActive ?? false)) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    _resume(); // the clock, if it waited for the Spanish
     _next();
   }
 
@@ -294,7 +315,12 @@ class _BubblePopScreenState extends State<BubblePopScreen>
                     ),
                     if (_reveal)
                       Center(
-                        child: _ItWas(_word, lang: _lang, color: color),
+                        child: _ItWas(
+                          _word,
+                          lang: _lang,
+                          spanish: showSpanish,
+                          color: color,
+                        ),
                       ),
                   ],
                 ),
@@ -393,9 +419,17 @@ class _Bubble extends StatelessWidget {
 class _ItWas extends StatelessWidget {
   final Word word;
   final String lang;
+
+  /// Whether to show the Spanish under the word.
+  final bool spanish;
   final Color color;
 
-  const _ItWas(this.word, {required this.lang, required this.color});
+  const _ItWas(
+    this.word, {
+    required this.lang,
+    required this.spanish,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) => Container(
@@ -411,7 +445,11 @@ class _ItWas extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         WordPicture(word, size: 150),
-        Text(word.label(lang), style: wordStyle(size: 40, color: color)),
+        WithSpanish(
+          word.label(lang),
+          spanish: spanish ? word.label(helpLanguage) : null,
+          style: wordStyle(size: 40, color: color),
+        ),
       ],
     ),
   );
